@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sistem Inventori Tumbuhan</title>
+
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    :root{ --green:#16863b; --dark:#092d17; --line:#d9e4db; --bg:#f5faf6; }
+    body{font-size:12px;background:var(--bg);}
+    .sidebar{width:215px;background:#082f18;color:#dff7e8;}
+    .content{margin-left:215px;}
+    .menu-btn{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 13px;border-radius:9px;font-weight:700;color:#dff7e8;text-align:left;}
+    .menu-btn:hover{background:rgba(255,255,255,.08)}
+    .menu-btn.active{background:#16863b;color:white;outline:1px solid rgba(255,255,255,.7)}
+    .card{background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 1px 4px rgba(15,23,42,.12)}
+    .kpi{height:72px;display:flex;align-items:center;justify-content:space-between;padding:14px 18px}
+    .kpi h3{font-size:24px;font-weight:900;line-height:1;margin-top:5px;color:#000}
+    .pill{border:1px solid #d4dde2;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:700;background:#f7f9fb;display:inline-flex;align-items:center;line-height:1.15}
+    .pill.green{background:#d9fff0;border-color:#25d78b;color:#047044}
+    .topbar{height:53px;background:#fff;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 20px;font-weight:800;color:#0f172a}
+    .page{display:none}.page.active{display:block}
+    table{font-size:11px}.table th{font-size:10px;color:#567061;text-align:left;background:#f4f8f5;font-weight:900}.table td,.table th{padding:9px 13px;border-bottom:1px solid #dce7de;vertical-align:middle}.table tr:hover td{background:#f8fcf9}
+    .input{height:30px;border:1px solid #d7e2da;background:#fff;border-radius:7px;padding:0 12px;outline:none}.input:focus{border-color:#16863b;box-shadow:0 0 0 2px rgba(22,134,59,.12)}
+    .btn{height:30px;border-radius:7px;padding:0 13px;font-weight:800;border:1px solid #d7e2da;background:#fff}.btn.green{background:#16863b;border-color:#16863b;color:#fff}.btn:disabled{opacity:.45}
+    #map{height:calc(100vh - 114px);width:100%;z-index:1}.leaflet-control-attribution{font-size:9px!important}
+    .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px}.hide-scroll::-webkit-scrollbar{height:6px;width:6px}.hide-scroll::-webkit-scrollbar-thumb{background:#b8c7bd;border-radius:10px}
+    @media(max-width:768px){.sidebar{width:100%;height:auto;position:relative!important}.content{margin-left:0}.mobile-stack{display:block}.topbar{height:auto;padding:12px}.kpi h3{font-size:21px}.card{border-radius:9px}}
+    @media print{.sidebar,.topbar,.no-print{display:none!important}.content{margin-left:0!important}.page{display:none!important}#page-laporan{display:block!important}.card{box-shadow:none;border:none}.report-box{border:1px solid #000!important}.print-area{padding:0!important;background:white!important}body{background:white!important}}
+  </style>
+</head>
+<body>
+  <aside class="sidebar fixed left-0 top-0 bottom-0 z-30">
+    <div class="h-[58px] flex items-center gap-10 px-5 border-b border-white/10">
+      <div class="w-32 h-32 rounded-lg bg-[#16863b] flex items-center justify-center text-white">♧</div>
+      <div class="leading-tight"><div class="font-black text-white text-[12px]">Sistem Inventori</div><div class="text-[#70f39e] text-[10px] font-bold">Tumbuhan</div></div>
+    </div>
+    <nav class="p-3 space-y-2 border-b border-white/10">
+      <button class="menu-btn active" data-page="dashboard"><span>▦ &nbsp;Dashboard</span><span>›</span></button>
+      <button class="menu-btn" data-page="rekod"><span>♧ &nbsp;Rekod Tumbuhan</span><span>›</span></button>
+      <button class="menu-btn" data-page="peta"><span>♧ &nbsp;Peta Interaktif</span><span>›</span></button>
+      <button class="menu-btn" data-page="laporan"><span>▤ &nbsp;Laporan KEW.AT-3</span><span>›</span></button>
+    </nav>
+    <div class="p-3"><button class="menu-btn"><span>↪ &nbsp;Log Masuk Admin</span></button></div>
+  </aside>
+
+  <main class="content min-h-screen">
+    <div class="topbar"><span id="pageTitle">Dashboard</span><span class="text-[#16863b] text-[11px]">↪ Admin</span></div>
+
+    <div id="loading" class="p-5"><div class="card p-10 text-center font-bold text-slate-500">Memuatkan data...</div></div>
+
+    <section id="page-dashboard" class="page active p-5 space-y-5">
+      <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div class="card kpi"><div><p class="text-[11px] text-slate-600">Jumlah Pokok</p><h3 id="sumPokok">0</h3></div><div class="w-9 h-9 rounded-xl bg-green-50 text-green-700 flex items-center justify-center text-lg">♧</div></div>
+        <div class="card kpi"><div><p class="text-[11px] text-slate-600">Kawasan</p><h3 id="sumKawasan">0</h3></div><div class="w-9 h-9 rounded-xl bg-blue-50 text-blue-700 flex items-center justify-center text-lg">⌖</div></div>
+        <div class="card kpi"><div><p class="text-[11px] text-slate-600">Jenis Pokok</p><h3 id="sumJenis">0</h3></div><div class="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 flex items-center justify-center text-lg">♧</div></div>
+        <div class="card kpi"><div><p class="text-[11px] text-slate-600">Pegawai</p><h3 id="sumPegawai">0</h3></div><div class="w-9 h-9 rounded-xl bg-purple-50 text-purple-700 flex items-center justify-center text-lg">♙</div></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="card p-5"><h2 class="font-black text-[14px] mb-3">Status Fizikal Tumbuhan</h2><div class="h-[230px]"><canvas id="chartFizikal"></canvas></div></div>
+        <div class="card p-5"><h2 class="font-black text-[14px] mb-3">Gred Status Tumbuhan (A-F)</h2><div class="h-[230px]"><canvas id="chartStatus"></canvas></div></div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="card p-5 lg:col-span-2"><h2 class="font-black text-[14px] mb-3">10 Jenis Pokok Terbanyak</h2><div class="h-[245px]"><canvas id="chartJenis"></canvas></div></div>
+        <div class="card p-5"><h2 class="font-black text-[14px] mb-3">⌁ Kawasan Teratas</h2><div id="topKawasan" class="space-y-2"></div></div>
+      </div>
+
+      <div class="card p-5"><h2 class="font-black text-[14px] mb-3">↗ Trend Rekod Mengikut Bulan</h2><div class="h-[210px]"><canvas id="chartTrend"></canvas></div></div>
+    </section>
+
+    <section id="page-rekod" class="page p-5 space-y-4">
+      <div class="card p-4 no-print">
+        <input id="searchBox" class="input w-full mb-3" placeholder="⌕  Cari nama pokok, kawasan, pegawai...">
+        <div class="grid grid-cols-2 md:grid-cols-6 gap-2">
+          <select id="filterPusat" class="input"><option value="">Pusat</option></select>
+          <select id="filterKawasan" class="input"><option value="">Kawasan</option></select>
+          <select id="filterPegawai" class="input"><option value="">Pegawai</option></select>
+          <select id="filterFizikal" class="input"><option value="">Fizikal</option></select>
+          <select id="filterStatus" class="input"><option value="">Status</option></select>
+          <select id="filterBulan" class="input"><option value="">Bulan</option></select>
+        </div>
+      </div>
+      <div class="flex items-center justify-between no-print"><div>Menunjukkan <b id="rekodCount" class="text-[#16863b]">0</b> rekod</div><div class="flex items-center gap-2"><button id="prevBtn" class="btn">Sebelum</button><span id="pageInfo">1 / 1</span><button id="nextBtn" class="btn">Seterusnya</button></div></div>
+      <div class="card overflow-hidden"><div class="overflow-x-auto hide-scroll"><table class="table w-full"><thead><tr><th>Tarikh</th><th>Tumbuhan</th><th>Kawasan</th><th>Pegawai</th><th>Qty</th><th>Fizikal</th><th>Status</th><th></th></tr></thead><tbody id="rekodBody"></tbody></table></div></div>
+    </section>
+
+    <section id="page-peta" class="page">
+      <div class="h-[61px] bg-white border-b border-[#d9e4db] px-4 flex items-center justify-between no-print">
+        <div class="flex items-center gap-3"><span class="font-bold text-slate-500">▽ Tapis Peta:</span><select id="mapPusat" class="input w-32"><option value="">SPS</option></select><select id="mapFizikal" class="input w-36"><option value="">Status Fizikal</option></select><select id="mapKawasan" class="input w-48"><option value="">Kawasan</option></select></div>
+        <div class="text-slate-500">⌖ <span id="mapCount">0</span> titik dipaparkan</div>
+      </div>
+      <div class="h-[31px] bg-white border-b px-4 flex gap-4 items-center no-print"><span><i class="dot bg-green-600"></i>Sihat</span><span><i class="dot bg-lime-500"></i>Baik</span><span><i class="dot bg-orange-500"></i>Tidak Sihat</span><span><i class="dot bg-yellow-400"></i>Condong</span><span><i class="dot bg-orange-600"></i>Cacat</span><span><i class="dot bg-red-500"></i>Perlu Dirawat</span><span><i class="dot bg-slate-500"></i>Mati</span></div>
+      <div id="map"></div>
+    </section>
+
+    <section id="page-laporan" class="page p-5 print-area">
+      <div class="no-print flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2"><b class="text-[14px]">▤ Laporan Tumbuhan</b><button class="btn green">KEW.AT-3</button><button class="btn">KEW.AT-11</button><select id="laporanKawasan" class="input w-60"><option value="">Pilih Kawasan (Semua)</option></select></div>
+        <button onclick="window.print()" class="btn green">▣ Cetak / PDF</button>
+      </div>
+      <div class="report-box border border-black bg-white p-6 mb-7 text-center relative">
+        <div class="absolute left-6 top-5 text-left text-[11px] leading-tight">Pekeliling Perbendaharaan Malaysia<br>AM 5.3 Lampiran A</div>
+        <div class="absolute right-6 top-5 font-black">KEW.AT-3</div>
+        <h1 class="text-[20px] font-black mt-6">DAFTAR TUMBUHAN</h1>
+        <p>Tahun: <span id="reportYear"></span></p><p class="text-slate-500 text-[11px]">Tarikh Cetak: <span id="printDate"></span></p>
+      </div>
+      <div id="laporanBody" class="space-y-7"></div>
+    </section>
+  </main>
+
+<script>
+let rawData=[], filtered=[], currentPage=1, pageSize=20, charts={}, map, markerLayer;
+const FIELDS={date:['Timestamp','TARIKH','Tarikh'], pusat:['NAMA PUSAT','PUSAT'], kawasan:['CATATAN (KAWASAN)','KAWASAN','Kawasan'], pegawai:['NAMA PEGAWAI','PEGAWAI'], tumbuhan:['TUMBUHAN','NAMA POKOK','Nama Pokok'], custom:['JIKA NAMA POKOK TIADA DALAM SENARAI TAIPKAN DISINI'], kuantiti:['KUANTITI','Qty','QTY'], fizikal:['FIZIKAL','STATUS FIZIKAL'], status:['STATUS TUMBUHAN','STATUS'], koordinat:['KOORDINAT','Koordinat'], noPokok:['NO POKOK','NO POKOK / SIRI'], siri:['NO SIRI PENDAFTARAN TUMBUHAN','NO SIRI'], jenis:['JENIS','Jenis'], variety:['VARIETY','Variety','VARIETI']};
+function val(o,k){for(const x of FIELDS[k]) if(o[x]!==undefined&&o[x]!==null&&String(o[x]).trim()!=='') return String(o[x]).trim();return ''}
+function num(o,k){return Number(val(o,k).replace(/,/g,''))||0}
+function plantName(o){const t=val(o,'tumbuhan'); if(!t||t==='TIADA DALAM SENARAI') return val(o,'custom')||'-'; return t}
+function short(s,n=22){s=String(s||'-');return s.length>n?s.slice(0,n)+'...':s}
+function parseCoord(s){if(!s)return null; const m=String(s).match(/-?\d+\.\d+|-?\d+/g); if(!m||m.length<2)return null; const a=Number(m[0]), b=Number(m[1]); if(!a||!b)return null; return [a,b]}
+function countBy(arr,fn){const m={};arr.forEach(x=>{const k=fn(x)||'-';m[k]=(m[k]||0)+1});return m}
+function topEntries(obj,n=10){return Object.entries(obj).sort((a,b)=>b[1]-a[1]).slice(0,n)}
+function uniq(k){return [...new Set(rawData.map(x=>val(x,k)).filter(Boolean))].sort()}
+window.addEventListener('DOMContentLoaded',()=>{bindMenu();loadData()});
+function bindMenu(){document.querySelectorAll('.menu-btn[data-page]').forEach(btn=>btn.onclick=()=>showPage(btn.dataset.page))}
+function showPage(p){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));document.getElementById('page-'+p).classList.add('active');document.querySelectorAll('.menu-btn').forEach(x=>x.classList.remove('active'));document.querySelector('.menu-btn[data-page="'+p+'"]').classList.add('active');document.getElementById('pageTitle').textContent={dashboard:'Dashboard',rekod:'Rekod Tumbuhan',peta:'Peta Interaktif',laporan:'Laporan KEW.AT-3'}[p]||p;if(p==='peta')setTimeout(()=>{initMap();renderMap()},80)}
+const CSV_URL='https://docs.google.com/spreadsheets/d/1qSBlRr0qtCsX8ViGnwqp6KnsM7RETWKAEg9Ww-De8lQ/export?format=csv&gid=106433493';
+function normHeader(h){return String(h||'').trim().replace(/^'+/,'').trim()}
+function parseCSV(text){
+  const rows=[]; let row=[], cell='', q=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i], n=text[i+1];
+    if(c==='"' && q && n==='"'){cell+='"'; i++;}
+    else if(c==='"'){q=!q;}
+    else if(c===',' && !q){row.push(cell); cell='';}
+    else if((c==='
+'||c==='
+') && !q){
+      if(c==='
+' && n==='
+') i++;
+      row.push(cell); rows.push(row); row=[]; cell='';
+    }else cell+=c;
+  }
+  if(cell!=='' || row.length){row.push(cell); rows.push(row)}
+  return rows.filter(r=>r.some(x=>String(x).trim()!==''));
+}
+function csvToObjects(text){
+  const rows=parseCSV(text); if(rows.length<2) return [];
+  const headers=rows[0].map(normHeader);
+  return rows.slice(1).map(r=>{const o={}; headers.forEach((h,i)=>{if(h)o[h]=r[i]||''}); return o;});
+}
+function loadData(){
+  fetch(CSV_URL+'&t='+Date.now(), {cache:'no-store'})
+    .then(res=>{if(!res.ok) throw new Error('HTTP '+res.status); return res.text();})
+    .then(text=>{
+      rawData=csvToObjects(text);
+      document.getElementById('loading').style.display='none';
+      setupFilters(); applyFilters(); renderDashboard(); renderReport();
+    })
+    .catch(e=>{
+      document.getElementById('loading').innerHTML='<div class="card p-8 text-red-600 font-black">Gagal memuatkan data CSV. Pastikan Google Sheet diset Anyone with the link - Viewer.<br><br>Error: '+(e.message||e)+'</div>';
+    });
+}
+function setupFilters(){[['filterPusat','pusat'],['filterKawasan','kawasan'],['filterPegawai','pegawai'],['filterFizikal','fizikal'],['filterStatus','status'],['mapPusat','pusat'],['mapKawasan','kawasan'],['mapFizikal','fizikal'],['laporanKawasan','kawasan']].forEach(([id,k])=>{const el=document.getElementById(id);uniq(k).forEach(v=>{const o=document.createElement('option');o.value=v;o.textContent=short(v,35);el.appendChild(o)})});const months=[...new Set(rawData.map(x=>{const d=new Date(val(x,'date'));return isNaN(d)?'':String(d.getMonth()+1).padStart(2,'0')}).filter(Boolean))].sort();months.forEach(m=>{const o=document.createElement('option');o.value=m;o.textContent=m;filterBulan.appendChild(o)});['searchBox','filterPusat','filterKawasan','filterPegawai','filterFizikal','filterStatus','filterBulan'].forEach(id=>document.getElementById(id).addEventListener('input',()=>{currentPage=1;applyFilters()}));['mapPusat','mapKawasan','mapFizikal'].forEach(id=>document.getElementById(id).addEventListener('input',renderMap));laporanKawasan.addEventListener('input',renderReport);prevBtn.onclick=()=>{if(currentPage>1){currentPage--;renderTable()}};nextBtn.onclick=()=>{if(currentPage<Math.ceil(filtered.length/pageSize)){currentPage++;renderTable()}}}
+function applyFilters(){const q=searchBox.value.toLowerCase();filtered=rawData.filter(r=>{const d=new Date(val(r,'date'));const mon=isNaN(d)?'':String(d.getMonth()+1).padStart(2,'0');const txt=[plantName(r),val(r,'kawasan'),val(r,'pegawai'),val(r,'siri'),val(r,'noPokok')].join(' ').toLowerCase();return (!q||txt.includes(q))&&(!filterPusat.value||val(r,'pusat')===filterPusat.value)&&(!filterKawasan.value||val(r,'kawasan')===filterKawasan.value)&&(!filterPegawai.value||val(r,'pegawai')===filterPegawai.value)&&(!filterFizikal.value||val(r,'fizikal')===filterFizikal.value)&&(!filterStatus.value||val(r,'status')===filterStatus.value)&&(!filterBulan.value||mon===filterBulan.value)});renderTable()}
+function renderTable(){rekodCount.textContent=filtered.length.toLocaleString();const pages=Math.max(1,Math.ceil(filtered.length/pageSize));currentPage=Math.min(currentPage,pages);pageInfo.textContent=currentPage+' / '+pages;prevBtn.disabled=currentPage<=1;nextBtn.disabled=currentPage>=pages;const start=(currentPage-1)*pageSize;rekodBody.innerHTML=filtered.slice(start,start+pageSize).map(r=>`<tr><td>${short(val(r,'date'),8)}</td><td><b>${short(plantName(r),22)}</b></td><td>${short(val(r,'kawasan'),18)}</td><td>${short(val(r,'pegawai'),18)}</td><td><b>${num(r,'kuantiti')||1}</b></td><td><span class="pill">${short(val(r,'fizikal'),10)}</span></td><td><span class="pill green">${short(val(r,'status'),14)}</span></td><td>⊙</td></tr>`).join('')}
+function renderDashboard(){const qty=rawData.reduce((a,r)=>a+(num(r,'kuantiti')||1),0);sumPokok.textContent=qty.toLocaleString();sumKawasan.textContent=uniq('kawasan').length.toLocaleString();sumJenis.textContent=new Set(rawData.map(plantName).filter(Boolean)).size.toLocaleString();sumPegawai.textContent=uniq('pegawai').length.toLocaleString();makeChart('chartFizikal','pie',topEntries(countBy(rawData,r=>val(r,'fizikal')),7));makeChart('chartStatus','bar',topEntries(countBy(rawData,r=>val(r,'status')),8),true);makeChart('chartJenis','bar',topEntries(countBy(rawData,plantName),10));const top=topEntries(countBy(rawData,r=>val(r,'kawasan')),8);topKawasan.innerHTML=top.map(([k,v],i)=>`<div class="grid grid-cols-[18px_1fr_35px] gap-2 items-center"><b class="text-slate-500">${i+1}</b><div><div class="font-bold truncate">${k}</div><div class="h-5 bg-slate-200 rounded-full"><div class="h-5 bg-[#16863b] rounded-full" style="width:${Math.max(10,v/top[0][1]*100)}%"></div></div></div><b class="text-[#16863b] text-right">${v}</b></div>`).join('');const monthLabels=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];const cm=Array(12).fill(0);rawData.forEach(r=>{const d=new Date(val(r,'date'));if(!isNaN(d))cm[d.getMonth()]++});lineChart(monthLabels,cm)}
+function makeChart(id,type,entries,horizontal=false){if(charts[id])charts[id].destroy();const ctx=document.getElementById(id);charts[id]=new Chart(ctx,{type,data:{labels:entries.map(x=>x[0]),datasets:[{data:entries.map(x=>x[1]),backgroundColor:['#16a34a','#94a3b8','#f97316','#eab308','#f59e0b','#ef4444','#64748b','#22c55e','#84cc16','#0f766e']}]},options:{responsive:true,maintainAspectRatio:false,indexAxis:horizontal?'y':'x',plugins:{legend:{display:type==='pie',labels:{font:{size:9}}}},scales:type==='pie'?{}:{x:{ticks:{font:{size:9}},grid:{color:'#e5e7eb'}},y:{ticks:{font:{size:9}},grid:{color:'#e5e7eb'}}}}})}
+function lineChart(labels,data){if(charts.chartTrend)charts.chartTrend.destroy();charts.chartTrend=new Chart(chartTrend,{type:'line',data:{labels,datasets:[{data,tension:.25,borderColor:'#16863b',backgroundColor:'rgba(22,134,59,.08)',fill:true}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{font:{size:10}}},y:{beginAtZero:true,ticks:{font:{size:10}}}}}})}
+function initMap(){if(map)return;map=L.map('map').setView([5.35,100.45],11);L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19}).addTo(map);markerLayer=L.layerGroup().addTo(map)}
+function colorFor(f){f=String(f).toLowerCase();if(f.includes('mati'))return '#64748b';if(f.includes('tidak'))return '#f97316';if(f.includes('baik'))return '#84cc16';return '#16a34a'}
+function renderMap(){if(!map)return;markerLayer.clearLayers();let pts=[];rawData.forEach(r=>{if(mapPusat.value&&val(r,'pusat')!==mapPusat.value)return;if(mapKawasan.value&&val(r,'kawasan')!==mapKawasan.value)return;if(mapFizikal.value&&val(r,'fizikal')!==mapFizikal.value)return;const c=parseCoord(val(r,'koordinat'));if(c){pts.push(c);L.circleMarker(c,{radius:5,color:colorFor(val(r,'fizikal')),fillColor:colorFor(val(r,'fizikal')),fillOpacity:.75,weight:1}).bindPopup(`<b>${plantName(r)}</b><br>${val(r,'kawasan')}<br>${val(r,'fizikal')} / ${val(r,'status')}`).addTo(markerLayer)}});mapCount.textContent=pts.length.toLocaleString();if(pts.length){map.fitBounds(pts,{padding:[30,30],maxZoom:14})}}
+function renderReport(){reportYear.textContent=new Date().getFullYear();printDate.textContent=new Date().toLocaleString('ms-MY');const chosen=laporanKawasan.value;const rows=rawData.filter(r=>!chosen||val(r,'kawasan')===chosen);const groups={};rows.forEach(r=>{const k=val(r,'kawasan')||'Tanpa Kawasan';(groups[k]=groups[k]||[]).push(r)});laporanBody.innerHTML=Object.entries(groups).slice(0, chosen?999:25).map(([k,arr])=>`<div class="bg-white border border-[#d9e4db]"><div class="bg-[#eaf6ee] px-4 py-3 font-black">Kawasan: ${k} (${arr.length} rekod)</div><table class="w-full table"><thead><tr><th>Bil.</th><th>No Pokok</th><th>Nama Pokok</th><th>Jenis</th><th>Variety</th><th>Pegawai</th><th>Kuantiti</th><th>Fizikal</th><th>Status</th></tr></thead><tbody>${arr.map((r,i)=>`<tr><td>${i+1}</td><td>${val(r,'noPokok')||'-'}</td><td>${plantName(r)}</td><td>${val(r,'jenis')||short(plantName(r),12)}</td><td>${val(r,'variety')||'-'}</td><td>${short(val(r,'pegawai'),18)}</td><td><b>${num(r,'kuantiti')||1}</b></td><td>${val(r,'fizikal')}</td><td>${val(r,'status')}</td></tr>`).join('')}<tr><td colspan="6" class="text-right font-black">JUMLAH KAWASAN:</td><td colspan="3"><b>${arr.reduce((a,r)=>a+(num(r,'kuantiti')||1),0)}</b></td></tr></tbody></table></div>`).join('')}
+</script>
+</body>
+</html>
